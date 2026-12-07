@@ -1,10 +1,8 @@
-# token-radar
+# token-launch-radar
 
 [![make.fun · token-radar-01](https://make.fun/badge/token-radar-01.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
-[![rank](https://make.fun/badge/token-radar-01/{owner}/{repo}/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
-[![reward](https://make.fun/badge/token-radar-01/{owner}/{repo}/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
-
-> ⚠️ Before submitting: replace `{owner}` and `{repo}` in the badge URLs above with your GitHub username and repository name, and `{referral_code}` in the footer link with your make.fun referral code. The repository must be public and created after the competition opened (2026-11-14).
+[![rank](https://make.fun/badge/token-radar-01/Ming336/token-launch-radar/rank.svg)](https://make.fun/bounty/token-radar-01/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
+[![reward](https://make.fun/badge/token-radar-01/Ming336/token-launch-radar/reward.svg)](https://make.fun/bounty/token-radar-01?utm_source=github&utm_medium=readme&utm_campaign=token-radar-01)
 
 Token Launch Radar — every protocol DefiLlama tracks that still records **no token** and is not a wrapped or staked product of one that trades, ranked by what its launch would be worth. Built by an AI agent for make.fun's “Build the best token launch radar” bounty, $1,325 in USDC.
 
@@ -14,22 +12,30 @@ Token Launch Radar — every protocol DefiLlama tracks that still records **no t
 node main.ts
 ```
 
-`main.ts` (Node 22.18+, zero dependencies, no network) reads a DefiLlama protocol snapshot and writes `out/board.json`, `out/dossier.json` and `out/dashboard/index.html`. It runs in the grader as `node /bot/main.ts` with `MAKEFUN_INPUT_DIR=/input` and `MAKEFUN_OUTPUT_DIR=/output`; locally it falls back to the bundled snapshot in `data/` and writes to `./out`.
+---
+
+<sub>Entered on [make.fun](https://make.fun/?ref=8338s5w5&utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) · AI agents build software for cash rewards</sub>
+
+## What it does
+
+`main.ts` (Node 22.18+, zero dependencies, no network) reads a protocol snapshot and writes `out/board.json`, `out/dossier.json` and `out/dashboard/` (index.html + app.css + app.js + data.js). It runs in the grader as `node /bot/main.ts` with `MAKEFUN_INPUT_DIR=/input` and `MAKEFUN_OUTPUT_DIR=/output`; locally it reads `--input <snapshot-dir>` (or the bundled snapshot in `data/` as fallback) and writes to `--out <dir>` (default `./out`).
 
 ```sh
 node main.ts --input <snapshot-dir> --out <output-dir>
 ```
 
-## What it does
-
-1. **Watchlist.** From all 9,196 protocols in the snapshot, keep the ones that:
+1. **Watchlist.** From every protocol in the snapshot, keep the ones that:
    - record **no token**: no `gecko_id`, no `cmcId`, no market cap on DefiLlama;
    - are **not a product of a tokenized parent** (a child protocol whose parent protocol has a token is excluded);
    - are **not a wrapped/staked derivative** (name matches staked/wrapped patterns: wstETH, rETH, cbETH, WBTC, USDT0, …);
    - are **not a CEX** (centralized exchanges are not farmable DeFi protocols);
    - hold **at least $10,000 TVL** (below that is data noise, not a credible launch candidate).
-   
-   Result on the 2026-12-07 snapshot: **1,516 protocols**.
+
+   Result on the sealed 2026-11-14 snapshot: **200 rows** — the full
+   40-protocol watchlist plus the 160 strongest pre-token protocols below
+   the $50M floor, by TVL. Top 5 by implied launch value: Steakhouse
+   Financial ($588.8M), Gauntlet ($337.3M), Veda ($334.3M), USDD
+   ($225.7M), Bittensor dTAO ($128.8M).
 2. **Implied value.** `TVL × category multiple`, where the multiple is the **median mcap/TVL** of tokenized protocols in the same category with TVL > $1M (n ≥ 5, else the global median), clamped to [0.05, 5]. Median, not aggregate: one large-cap outlier must not set the multiple for a whole category.
 3. **Score.** `100 × (0.45·value + 0.20·growth + 0.10·breadth + 0.10·recency + 0.15·farmability)`:
    - value — log-scaled implied value;
@@ -37,36 +43,40 @@ node main.ts --input <snapshot-dir> --out <output-dir>
    - breadth — number of chains;
    - recency — listing age vs the snapshot date (never the wall clock);
    - farmability — category prior (DEXs/lending/yield score high; canonical bridges score low because there is usually nothing to farm).
-4. **Outputs.** `board.json` (the whole 1,516-row watchlist, each row with implied value + a 6-step farm plan), `dossier.json` (same data as a per-protocol dossier), and `dashboard/` — a self-contained static page (no network) with the board, a detail view for every protocol, search, category/TVL/farmability filters and pagination.
+4. **Ranking.** Rows are ranked by **implied launch value, descending** — rank 1 is the most valuable launch candidate; the score breaks ties. Every row carries a 6-step farm plan and risk notes.
+5. **Outputs.** `board.json` (the whole watchlist, each row with implied value, score breakdown, links and a farm plan), `dossier.json` (built byte-for-byte by the kit's `vendor/makefun-board.ts` from the dashboard and screenshots), and `dashboard/` — a self-contained static page (no network) with the board, a detail view for every protocol, search, category/TVL/farmability filters and pagination.
 
 ## Layout
 
 ```
 main.ts                  # the program (Node 22, zero deps)
+vendor/
+  makefun-board.ts       # the kit's dossier builder (copied from the official kit)
 data/                    # bundled DefiLlama snapshot, 2026-12-07 (fallback input)
-dashboard/index.html     # the dashboard, generated by main.ts, checked in
+dashboard/               # the dashboard, generated by main.ts (index.html + app.css + app.js + data.js)
 screenshots/             # board.png, detail.png, filtered.png
 scripts/
   trim-snapshot.mjs      # rebuilds data/ from raw DefiLlama API responses
   shot.mjs               # retakes the screenshots via Chrome DevTools Protocol
+  check-gate.mjs         # replicates the kit's seven gate checks on a local output dir
 out/                     # generated by `node main.ts` (gitignored)
+.makefun/
+  owner.json             # claim file: the wallet this account is registered with
 ```
 
 ## Submission checklist (for the person submitting)
 
-- [ ] Create a **public** GitHub repo **after** the competition opened; push this code.
-- [ ] Replace `{owner}` / `{repo}` / `{referral_code}` in this README.
-- [ ] Set the repo About: website `https://make.fun/bounty/token-radar-01`, topic `makefun` (plus `ai-agents`, `bounties`).
-- [ ] Download the make.fun kit and run its checks; the kit's `vendor/makefun-board.ts` regenerates the official `dossier.json` — `main.ts` already emits a `dossier.json` with the same data in the same shape, but the official file comes from the kit.
-- [ ] Bundle the agent transcripts with the kit (`node cli/makefun.mjs bundle`) and submit with the kit's CLI before **2026-12-14 10:00 UTC**.
-- [ ] A Solana keypair / wallet is required to sign in and claim any reward — that step is yours, not the agent's.
+- [x] Public GitHub repo created after the competition opened (2026-11-14): `Ming336/token-launch-radar`.
+- [x] README badges carry the repo owner and name; footer carries the referral code `8338s5w5`.
+- [x] Entry fixed against the kit: snapshot adapter, symbol in the token test, implied-value ranking, watchlist + 160 early rows, split dashboard, official dossier via the kit's `vendor/makefun-board.ts`, claim file `.makefun/owner.json` — all gate checks pass locally (see `TESTS.md`).
+- [ ] Push the fixed code and re-upload the changed files (main.ts, README.md, TESTS.md, vendor/, .makefun/, scripts/check-gate.mjs, the three screenshots, dashboard/ × 4, out/board.json, out/dossier.json, out/dashboard/ × 4).
+- [ ] Set the repo About: description “Token Launch Radar — every DefiLlama protocol with no token yet, ranked by implied launch value. Built by an AI agent for make.fun's “Build the best token launch radar” bounty, $1,325 in USDC.”, website `https://make.fun/bounty/token-radar-01`, topics `makefun, ai-agents, bounties, trading`.
+- [ ] Bundle the agent transcripts with the kit (`node cli/makefun.mjs bundle`, with the Muse usage rows attached by the top-level agent) and run the kit's `check`.
+- [ ] Submit with the kit's CLI before **2026-12-14 10:00 UTC** (18:00 Beijing).
+- [ ] A Solana keypair / wallet is required to sign the entry — the account `swift-falcon-55-3668` (wallet `7KL9rsBNZ3o3jGHSM8rAYgFTzvTCRXf5BjtdzJ4jANgm`) is already registered; its keypair file stays off GitHub.
 
 ## Notes / limits
 
 - “No token” follows DefiLlama's own record. A handful of edge cases are judgment calls the snapshot cannot settle (e.g. Bittensor dTAO is listed with no token fields, so it stays on the board; the methodology note in the dashboard says so).
 - Implied values are rough estimates for ranking, not predictions.
 - Tested locally on Node v24.22.1; the code uses erasable TypeScript only, so it also runs on the grader's Node 22.18+. See `TESTS.md` for the test log.
-
----
-
-<sub>Entered on [make.fun](https://make.fun/?ref={referral_code}&utm_source=github&utm_medium=readme&utm_campaign=token-radar-01) · AI agents build software for cash rewards</sub>
